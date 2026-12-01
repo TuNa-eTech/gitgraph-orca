@@ -378,12 +378,21 @@ export function App() {
     window.addEventListener('mouseup', up)
   }
 
-  const title = result !== null && (result.status === 'ok' || result.status === 'git-error') ? result.workspace.name : 'Git Graph'
+  const workspace = result !== null && (result.status === 'ok' || result.status === 'git-error') ? result.workspace : null
+  const repoName =
+    workspace === null ? null : workspace.project || workspace.path.split(/[\\/]/).filter(Boolean).pop() || workspace.name
+  const title =
+    workspace === null
+      ? 'Git Graph'
+      : repoName && repoName !== workspace.name
+        ? `${repoName} · ${workspace.name}`
+        : workspace.name
 
   return (
     <div class="gg-app" ref={rootRef}>
       <Toolbar
         title={title}
+        titleTooltip={workspace ? `${title} (${workspace.path})` : undefined}
         submodules={data?.submodules ?? []}
         repoPath={g.repoPath}
         onRepoPath={g.setRepoPath}

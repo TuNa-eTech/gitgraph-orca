@@ -6,6 +6,8 @@
 export type GraphWorkspace = {
   id: string
   name: string
+  /** Project name reported by Orca when available. */
+  project?: string | null
   /** Repository root (`git rev-parse --show-toplevel`). */
   path: string
   branch: string | null

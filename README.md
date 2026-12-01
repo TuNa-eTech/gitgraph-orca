@@ -87,7 +87,7 @@ You need Orca 1.4.248 or newer and Git on your `PATH`.
 **From the Git URL:**
 
 1. Open **Settings → Plugins → Add plugin → From a Git URL…**
-2. Paste `https://github.com/tuna-etech/gitgraph-orca#v1.0.3`, replacing the tag with the [latest release](https://github.com/tuna-etech/gitgraph-orca/tags).
+2. Paste `https://github.com/tuna-etech/gitgraph-orca#v1.0.4`, replacing the tag with the [latest release](https://github.com/tuna-etech/gitgraph-orca/tags).
 3. Review the permissions it asks for (see [Permissions](#permissions)), then enable it.
 
 ## Usage
@@ -166,7 +166,7 @@ pnpm build        # make sure dist/ matches the source
 | `scripts/build.mjs` | Panel build (`--watch` to rebuild on save) |
 | `assets/` | Plugin icon (`icon.svg` is the source of `icon.png`) and screenshots |
 
-The worker finds the repository by matching the focused workspace's name and branch against `workspace.list`, because `workspace.readContext` does not include a path. Two workspaces with the same name on the same branch cannot be told apart.
+The worker finds the repository by matching `workspaceId` from `workspace.readContext` against `workspace.list` when provided by Orca, falling back to local workspace name and branch on older Orca versions.
 
 ## Contributing
 

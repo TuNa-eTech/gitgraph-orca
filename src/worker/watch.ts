@@ -20,6 +20,7 @@ export class RepoWatcher {
   private current: { key: string; cwd: string; working: boolean; watchers: FSWatcher[] } | null = null
   private timer: NodeJS.Timeout | null = null
   private busy = 0
+  private watchSeq = 0
   private refsChanged = false
   private pending = new Set<string>()
 
@@ -30,12 +31,14 @@ export class RepoWatcher {
     const key = `${cwd}\0${workingTree}`
     if (this.current?.key === key) return
     this.close()
+    const seq = ++this.watchSeq
     let dirs: { gitDir: string; commonDir: string }
     try {
       dirs = await gitDirs(cwd)
     } catch {
       return
     }
+    if (seq !== this.watchSeq) return
     const watchers: FSWatcher[] = []
     const trigger = (): void => this.schedule(cwd, null)
     const add = (target: string, recursive: boolean, filter?: (name: string) => boolean): void => {
@@ -119,6 +122,7 @@ export class RepoWatcher {
   }
 
   close(): void {
+    this.watchSeq++
     if (this.timer !== null) clearTimeout(this.timer)
     this.timer = null
     this.refsChanged = false

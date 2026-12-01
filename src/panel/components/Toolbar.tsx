@@ -37,6 +37,7 @@ const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+'
 
 export type ToolbarProps = {
   title: string
+  titleTooltip?: string
   submodules: string[]
   repoPath: string | undefined
   onRepoPath(path: string | undefined): void
@@ -64,7 +65,7 @@ export type ToolbarProps = {
 export function Toolbar(p: ToolbarProps) {
   return (
     <div class="gg-toolbar">
-      <span class="gg-title" title={p.title}>{p.title}</span>
+      <span class="gg-title" title={p.titleTooltip ?? p.title}>{p.title}</span>
       {p.submodules.length > 0 && (
         <select class="gg-select gg-repo" title="Repository" value={p.repoPath ?? ''} onChange={(e) => p.onRepoPath((e.target as HTMLSelectElement).value || undefined)}>
           <option value="">{p.title}</option>

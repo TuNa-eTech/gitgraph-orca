@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "git-graph",
   "name": "Git Graph",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "A commit graph for the focused workspace's Git repository: history, diffs, compare, and everyday Git actions.",
   "author": {
     "name": "Tu_SE"

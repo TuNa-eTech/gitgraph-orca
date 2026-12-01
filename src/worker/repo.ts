@@ -22,28 +22,47 @@ export type ResolveResult =
 
 const topLevels = new Map<string, string>()
 
+const isLocalHost = (hostId: string | null): boolean => hostId === null || hostId === 'local'
+
 /**
- * `workspace.readContext` names the focused workspace but gives no path or id, so match it
- * against `workspace.list` by name, preferring the entry on the same branch.
+ * Matches the focused workspace against `workspace.list` by `context.workspaceId` when Orca
+ * provides it. Falls back to matching by display name (preferring local hosts) and branch on
+ * older Orca hosts that omit `workspaceId`.
  */
 export async function findFocusedWorkspace(
   orca: OrcaWorkerApi,
   signal: AbortSignal
 ): Promise<
-  | { status: 'ok'; workspace: { id: string; name: string; path: string; branch: string | null } }
+  | { status: 'ok'; workspace: { id: string; name: string; project: string | null; path: string; branch: string | null } }
   | { status: 'no-workspace' }
   | { status: 'not-found'; displayName: string; branch: string }
 > {
   const context = await orca.host.call('workspace.readContext', {}, { signal })
   if (context === null) return { status: 'no-workspace' }
   const { workspaces } = await orca.host.call('workspace.list', {}, { signal })
-  const headPrefix = /^refs\/heads\//
-  const branch = context.branch.replace(headPrefix, '')
-  const named = workspaces.filter((workspace) => workspace.name === context.displayName)
-  const match =
-    named.find((workspace) => workspace.branch?.replace(headPrefix, '') === branch) ?? named[0] ?? null
+  let match: (typeof workspaces)[number] | null = null
+  if (typeof context.workspaceId === 'string' && context.workspaceId !== '') {
+    match = workspaces.find((workspace) => workspace.id === context.workspaceId) ?? null
+  } else {
+    const headPrefix = /^refs\/heads\//
+    const branch = context.branch.replace(headPrefix, '')
+    const named = workspaces.filter((workspace) => workspace.name === context.displayName)
+    const localNamed = named.filter((workspace) => isLocalHost(workspace.hostId))
+    const candidates = localNamed.length > 0 ? localNamed : named
+    match =
+      candidates.find((workspace) => workspace.branch?.replace(headPrefix, '') === branch) ?? candidates[0] ?? null
+  }
   if (match === null) return { status: 'not-found', displayName: context.displayName, branch: context.branch }
-  return { status: 'ok', workspace: { id: match.id, name: match.name, path: match.path, branch: match.branch } }
+  return {
+    status: 'ok',
+    workspace: {
+      id: match.id,
+      name: match.name,
+      project: match.project ?? null,
+      path: match.path,
+      branch: match.branch
+    }
+  }
 }
 
 export async function resolveRepo(

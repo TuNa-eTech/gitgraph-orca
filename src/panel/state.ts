@@ -101,6 +101,7 @@ export function useGraphState(): GraphState {
   }, [])
 
   const reloadSoon = useRef<number | undefined>(undefined)
+  const saveTimer = useRef<number | undefined>(undefined)
   const reload = useCallback(() => {
     clearTimeout(reloadSoon.current)
     reloadSoon.current = window.setTimeout(() => void load(), 120)
@@ -108,9 +109,10 @@ export function useGraphState(): GraphState {
 
   useEffect(() => {
     const workspace = orca.on('workspace.changed', (event) => {
-      const name = event.context?.displayName ?? ''
-      if (name !== live.current.workspace) {
-        live.current.workspace = name
+      const workspaceId = event.context?.workspaceId || event.context?.displayName || ''
+      if (workspaceId !== live.current.workspace) {
+        clearTimeout(saveTimer.current)
+        live.current.workspace = workspaceId
         live.current.limit = 0
         live.current.repoPath = undefined
         setRepoPathState(undefined)
@@ -135,10 +137,10 @@ export function useGraphState(): GraphState {
       changed.dispose()
       settingsSub.dispose()
       clearTimeout(reloadSoon.current)
+      clearTimeout(saveTimer.current)
     }
   }, [reload])
 
-  const saveTimer = useRef<number | undefined>(undefined)
   const saveView = useCallback((state: ViewState) => {
     clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => {

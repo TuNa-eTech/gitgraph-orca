@@ -207,6 +207,119 @@ test('graph.load reports a focused workspace that workspace.list does not have',
   await worker.deactivate()
 })
 
+test('graph.load resolves colliding displayName and branch using workspaceId', async () => {
+  const repoA = makeRepo()
+  const repoB = makeRepo()
+  try {
+    writeFileSync(path.join(repoB, 'b-only.txt'), 'b\n')
+    gitIn(repoB, 'add', '.')
+    gitIn(repoB, 'commit', '--quiet', '-m', 'repo B only commit')
+    const worker = await mountWorker(main, {
+      host: mockHost({
+        results: {
+          'workspace.readContext': {
+            workspaceId: 'wt-b',
+            branch: 'refs/heads/main',
+            displayName: 'main',
+            terminals: []
+          },
+          'workspace.list': {
+            workspaces: [
+              { id: 'wt-a', kind: 'worktree', name: 'main', project: 'alpha', path: repoA, branch: 'refs/heads/main', hostId: 'local' },
+              { id: 'wt-b', kind: 'worktree', name: 'main', project: 'beta', path: repoB, branch: 'refs/heads/main', hostId: 'local' }
+            ],
+            truncated: false
+          }
+        }
+      })
+    })
+    try {
+      const result = await load(worker)
+      assert.equal(result.workspace.id, 'wt-b')
+      assert.equal(result.workspace.project, 'beta')
+      assert.equal(result.commits[0].subject, 'repo B only commit')
+    } finally {
+      await worker.deactivate()
+    }
+  } finally {
+    rmSync(repoA, { recursive: true, force: true })
+    rmSync(repoB, { recursive: true, force: true })
+  }
+})
+
+test('graph.load does not fall back to a colliding workspace when workspaceId is missing from workspace.list', async () => {
+  const repoA = makeRepo()
+  try {
+    const worker = await mountWorker(main, {
+      host: mockHost({
+        results: {
+          'workspace.readContext': {
+            workspaceId: 'wt-missing',
+            branch: 'refs/heads/main',
+            displayName: 'main',
+            terminals: []
+          },
+          'workspace.list': {
+            workspaces: [
+              { id: 'wt-a', kind: 'worktree', name: 'main', project: 'alpha', path: repoA, branch: 'refs/heads/main', hostId: 'local' }
+            ],
+            truncated: false
+          }
+        }
+      })
+    })
+    try {
+      assert.deepEqual(await worker.request('graph.load', {}), {
+        status: 'not-found',
+        displayName: 'main',
+        branch: 'refs/heads/main'
+      })
+    } finally {
+      await worker.deactivate()
+    }
+  } finally {
+    rmSync(repoA, { recursive: true, force: true })
+  }
+})
+
+test('graph.load legacy fallback without workspaceId prefers local host over remote host', async () => {
+  const repoRemote = makeRepo()
+  const repoLocal = makeRepo()
+  try {
+    writeFileSync(path.join(repoLocal, 'local.txt'), 'local\n')
+    gitIn(repoLocal, 'add', '.')
+    gitIn(repoLocal, 'commit', '--quiet', '-m', 'local host commit')
+    const worker = await mountWorker(main, {
+      host: mockHost({
+        results: {
+          'workspace.readContext': {
+            branch: 'refs/heads/main',
+            displayName: 'main',
+            terminals: []
+          },
+          'workspace.list': {
+            workspaces: [
+              { id: 'wt-ssh', kind: 'worktree', name: 'main', path: repoRemote, branch: 'refs/heads/main', hostId: 'ssh:box' },
+              { id: 'wt-local', kind: 'worktree', name: 'main', path: repoLocal, branch: 'refs/heads/main', hostId: 'local' }
+            ],
+            truncated: false
+          }
+        }
+      })
+    })
+    try {
+      const result = await load(worker)
+      assert.equal(result.workspace.id, 'wt-local')
+      assert.equal(result.commits[0].subject, 'local host commit')
+    } finally {
+      await worker.deactivate()
+    }
+  } finally {
+    rmSync(repoRemote, { recursive: true, force: true })
+    rmSync(repoLocal, { recursive: true, force: true })
+  }
+})
+
 test('graph.load rejects a repoPath that is not a submodule', async () => {
   await withRepo(async ({ worker }) => {
     for (const repoPath of ['..', '../x', 'sub', '/etc']) {
