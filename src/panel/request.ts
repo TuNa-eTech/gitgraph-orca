@@ -1,4 +1,4 @@
-import type { PluginRequestArgs, PluginRequestOutput, PluginRequests } from 'orca'
+import type { PluginRequestArgs, PluginRequestInput, PluginRequestOutput, PluginRequests } from 'orca'
 
 /**
  * `orca.plugin.request` with `undefined` fields removed from the input. Orca validates the input
@@ -16,4 +16,12 @@ export function request<K extends keyof PluginRequests>(
     clean,
     ...rest
   )
+}
+
+export async function openNativeCommitDiff(input: PluginRequestInput<'commit.openDiff'>): Promise<boolean> {
+  try {
+    return (await request('commit.openDiff', input)).opened
+  } catch {
+    return false
+  }
 }

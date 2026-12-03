@@ -115,6 +115,8 @@ export function useGraphState(): GraphState {
         live.current.workspace = workspaceId
         live.current.limit = 0
         live.current.repoPath = undefined
+        live.current.requestId += 1
+        setResult(null)
         setRepoPathState(undefined)
       }
       reload()
@@ -164,8 +166,11 @@ export function useGraphState(): GraphState {
 
   const setRepoPath = useCallback(
     (path: string | undefined) => {
+      if (live.current.repoPath === path) return
       live.current.repoPath = path
       live.current.limit = 0
+      live.current.requestId += 1
+      setResult(null)
       setRepoPathState(path)
       reload()
     },
