@@ -15,10 +15,10 @@ import { FileList, FileTree } from './details/FileTree'
 import type { FileActions } from './details/FileTree'
 import { SIGNATURE_LABEL, linkify, openExternal, reviewKey, shortHash } from './details/format'
 import { useStoredChoice } from './details/storage'
-import { request } from '../request'
+import { openNativeCommitDiff, request } from '../request'
 import { formatDate } from '../dates'
 import { expandEmoji, parseCustomEmoji } from '../emoji'
-import { Check, ClipboardCheck, Copy, FolderTree, List, ListChecks, X } from 'lucide-preact'
+import { Check, ClipboardCheck, Copy, FileDiff, FolderTree, List, ListChecks, X } from 'lucide-preact'
 import { IconButton, ICON_SIZE } from './Toolbar'
 import { ContextMenu, type MenuItem } from './actions/ContextMenu'
 
@@ -26,6 +26,8 @@ type Selection = { kind: 'commit'; hash: string } | { kind: 'compare'; from: str
 
 export type DetailsPaneProps = {
   repoPath?: string
+  workspaceId: string
+  historicalCommitHash?: string
   selection: Selection
   settings: GraphSettings
   onClose(): void
@@ -141,7 +143,7 @@ function Person({ label, name, email, time, settings }: { label: string; name: s
 }
 
 export function DetailsPane(props: DetailsPaneProps): JSX.Element {
-  const { repoPath, selection, settings, rootPath } = props
+  const { repoPath, selection, settings, rootPath, workspaceId, historicalCommitHash } = props
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [linking, setLinking] = useState<IssueLinking | null>(null)
@@ -150,6 +152,8 @@ export function DetailsPane(props: DetailsPaneProps): JSX.Element {
   const [review, setReview] = useState<CodeReview | null>(null)
   const [copyFallback, setCopyFallback] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [openingCommitDiff, setOpeningCommitDiff] = useState(false)
+  const commitDiffRequest = useRef(0)
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
 
   const selKey = reviewKey(selection)
@@ -172,6 +176,8 @@ export function DetailsPane(props: DetailsPaneProps): JSX.Element {
     setViewer(null)
     setNotice(null)
     setMenu(null)
+    commitDiffRequest.current += 1
+    setOpeningCommitDiff(false)
     const load = async (): Promise<Loaded> => {
       if (selection.kind === 'compare') {
         const r = await request('commit.compare', { from: selection.from, to: selection.to, repoPath })
@@ -191,7 +197,7 @@ export function DetailsPane(props: DetailsPaneProps): JSX.Element {
     return () => {
       live = false
     }
-  }, [repoPath, selKey])
+  }, [repoPath, selKey, workspaceId])
 
   // Issue-linking config.
   useEffect(() => {
@@ -293,10 +299,40 @@ export function DetailsPane(props: DetailsPaneProps): JSX.Element {
     }
   }
 
+  const openCommitDiff = async () => {
+    if (historicalCommitHash === undefined || openingCommitDiff) return
+    const id = ++commitDiffRequest.current
+    setOpeningCommitDiff(true)
+    setNotice(null)
+    const opened = await openNativeCommitDiff({ workspaceId, hash: historicalCommitHash, repoPath })
+    const current = latest.current.props
+    if (
+      id !== commitDiffRequest.current ||
+      current.workspaceId !== workspaceId ||
+      current.repoPath !== repoPath ||
+      current.historicalCommitHash !== historicalCommitHash
+    ) return
+    setOpeningCommitDiff(false)
+    if (!opened) setNotice('Could not open the commit diff in Orca.')
+  }
+
+  const diffRequest = useRef(0)
   const actions: FileActions = {
     onDiff: (file) => {
-      setViewer({ kind: 'diff', file, range: diffRange() })
+      const nextViewer: Viewer = { kind: 'diff', file, range: diffRange() }
+      const id = ++diffRequest.current
       void markReviewed(file.path)
+      const { historicalCommitHash, workspaceId } = props
+      if (historicalCommitHash === undefined) {
+        setViewer(nextViewer)
+        return
+      }
+      void openNativeCommitDiff({ workspaceId, hash: historicalCommitHash, repoPath, path: file.path }).then((opened) => {
+        const current = latest.current.props
+        if (id !== diffRequest.current || current.workspaceId !== workspaceId || current.repoPath !== repoPath ||
+            current.historicalCommitHash !== historicalCommitHash) return
+        setViewer(opened ? null : nextViewer)
+      })
     },
     onViewFile: (file) => {
       const rev = viewRev(file)
@@ -451,6 +487,11 @@ export function DetailsPane(props: DetailsPaneProps): JSX.Element {
     <div class="dp-pane" tabIndex={-1}>
       <div class="dp-header">
         <span class="dp-title">{title}</span>
+        {historicalCommitHash !== undefined && (
+          <IconButton label="Open commit diff" disabled={openingCommitDiff} onClick={() => void openCommitDiff()}>
+            <FileDiff size={ICON_SIZE} />
+          </IconButton>
+        )}
         {reviewable &&
           loaded !== null &&
           (review === null ? (

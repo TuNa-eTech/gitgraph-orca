@@ -314,6 +314,10 @@ declare module 'orca' {
     'commit.details': { input: { hash: string } & Repo; output: CommitDetails }
     'commit.uncommitted': { input: Repo | undefined; output: { files: FileChange[] } }
     'commit.compare': { input: CompareInput; output: { files: FileChange[] } }
+    'commit.openDiff': {
+      input: Repo & { workspaceId: string; hash: string; path?: string }
+      output: { opened: boolean }
+    }
     'file.diff': { input: DiffInput; output: DiffResult }
     'file.atRevision': { input: { rev: string; path: string } & Repo; output: FileAtRevisionResult }
     /** Opens the working-tree file in an Orca editor tab. */

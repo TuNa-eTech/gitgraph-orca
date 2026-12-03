@@ -138,8 +138,9 @@ export function App() {
   // ----- selection / navigation -----
   const select = useCallback(
     (row: number, e: { metaKey: boolean; ctrlKey: boolean }) => {
-      const hash = commits[row]?.hash
-      if (hash === undefined) return
+      const commit = commits[row]
+      if (commit === undefined) return
+      const { hash } = commit
       setSelection((cur) => {
         if (cur === null) return { kind: 'commit', hash }
         if (e.metaKey || e.ctrlKey) {
@@ -149,12 +150,17 @@ export function App() {
           const baseRow = layout.indexOf.get(base) ?? row
           return baseRow > row ? { kind: 'compare', from: base, to: hash } : { kind: 'compare', from: hash, to: base }
         }
-        if (cur.kind === 'commit' && cur.hash === hash) return null
+        if (cur.kind === 'commit' && cur.hash === hash) {
+          return hash === UNCOMMITTED || commit.stash !== undefined ? null : cur
+        }
         return { kind: 'commit', hash }
       })
     },
     [commits, layout]
   )
+
+  const selectedCommit =
+    selection?.kind === 'commit' ? commits[layout.indexOf.get(selection.hash) ?? -1] : undefined
 
   const selectCommit = useCallback(
     (hash: string) => {
@@ -465,6 +471,10 @@ export function App() {
           <div class="gg-details" style={dock === 'right' ? { width: `${detailsW}px` } : { height: `${detailsH}px` }}>
             <DetailsPane
               repoPath={g.repoPath}
+              workspaceId={data.workspace.id}
+              historicalCommitHash={selectedCommit?.hash !== UNCOMMITTED && selectedCommit?.stash === undefined
+                ? selectedCommit?.hash
+                : undefined}
               selection={selection}
               settings={settings}
               onClose={() => setSelection(null)}

@@ -86,6 +86,26 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { files: await compareFiles(repo.cwd, input.from, input.to, signal) }
   })
 
+  orca.panels.handle('commit.openDiff', async (input, { signal }) => {
+    if (!orca.host.has('editor.openCommitDiff')) return { opened: false }
+    try {
+      const repo = await requireRepo(orca, input.repoPath, signal)
+      if (repo.workspace.id !== input.workspaceId) return { opened: false }
+      return await orca.host.call(
+        'editor.openCommitDiff',
+        {
+          workspaceId: repo.workspace.id,
+          repoRoot: repo.cwd,
+          commitId: input.hash,
+          ...(input.path === undefined ? {} : { path: input.path })
+        },
+        { signal }
+      )
+    } catch {
+      return { opened: false }
+    }
+  })
+
   orca.panels.handle('file.diff', async (input, { signal }) => {
     const repo = await requireRepo(orca, input.repoPath, signal)
     return fileDiff(repo.cwd, input, signal)

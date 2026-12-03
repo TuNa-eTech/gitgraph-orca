@@ -47,7 +47,9 @@
 
 - Author, committer, parents (click one to jump to it), signature status, and the message with links and issue references.
 - Changed files as a tree or a list, with `+`/`−` counts and renames.
-- Inline or side-by-side diff, the file at any revision, and diff against your working copy.
+- Click a commit to see its details. Choose **Open commit diff** in the details header to open all of its changes in Orca.
+- Click a changed file to open its native Orca diff. Older hosts show the file diff inline or side by side in Git Graph.
+- View a file at any revision, or see the diff against your working copy.
 - Compare any two commits with `⌘`/`Ctrl`+click, or a commit with your uncommitted changes.
 - Code review mode: files you have not opened yet stay bold until you view them.
 

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import { assert, hostError, mockHost, mountWorker, test } from 'orca/testing'
 import { UNCOMMITTED } from '../shared/protocol'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import { isAuthFailure, terminalCommandLine } from './git/actions'
@@ -447,6 +447,22 @@ test('file.open asks the host to open the file in the workspace', async () => {
     assert.deepEqual(await worker.request('file.open', { path: 'a.txt' }), { opened: true })
     assert.deepEqual(worker.host.callsOf('editor.open'), [{ workspaceId: 'wt-1', path: 'a.txt' }])
     await assert.rejects(worker.request('file.open', { path: '../secret' }))
+  })
+})
+
+test('historical diff stays available in the plugin when the host cannot open it', async () => {
+  await withRepo(async ({ repo, worker }) => {
+    const hash = gitIn(repo, 'rev-parse', 'main^').trim()
+    const before = gitIn(repo, 'status', '--porcelain')
+    const head = gitIn(repo, 'rev-parse', 'HEAD')
+    worker.host.respond('editor.openCommitDiff', () => { throw hostError('unavailable') })
+
+    const result = await worker.request('commit.openDiff', { workspaceId: 'wt-1', hash })
+    assert.deepEqual(result, { opened: false })
+    const diff = await worker.request('file.diff', { from: null, to: hash, path: 'a.txt' })
+    assert.equal(diff.status, 'ok')
+    assert.equal(gitIn(repo, 'status', '--porcelain'), before)
+    assert.equal(gitIn(repo, 'rev-parse', 'HEAD'), head)
   })
 })
 
